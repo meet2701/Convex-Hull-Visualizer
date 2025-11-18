@@ -4,13 +4,36 @@ from manim import *
 class Algorithm(MovingCameraScene):
 
     def cross(self, o: tuple[float, float], a: tuple[float, float], b: tuple[float, float]) -> float:
-        """2D cross product of OA and OB vectors, i.e. z-component of (a - o) x (b - o)."""
+        """
+        Calculate 2D cross product of vectors OA and OB.
+        
+        Computes the z-component of the 3D cross product (a - o) × (b - o),
+        which determines the orientation of three points.
+        
+        Args:
+            o (tuple[float, float]): Origin point (x, y)
+            a (tuple[float, float]): First point (x, y)
+            b (tuple[float, float]): Second point (x, y)
+        
+        Returns:
+            float: Positive if CCW turn, negative if CW turn, 0 if collinear
+        """
         return (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0])
 
     def build_chain(self, points: list[tuple[float, float]], points_mobs: dict, color: str):
-        """Build a monotone chain (lower or upper) with simple visualization.
-
-        Returns the chain (list of points) and the list of line mobjects used to draw it.
+        """
+        Build a monotone chain (lower or upper) with Manim visualization.
+        
+        Constructs one half of the convex hull by iterating through sorted points
+        and maintaining convexity by removing non-CCW turns.
+        
+        Args:
+            points (list[tuple[float, float]]): Sorted points to process
+            points_mobs (dict): Mapping of point tuples to their Dot mobjects
+            color (str): Color for chain visualization
+        
+        Returns:
+            tuple[list, list]: Chain (list of points) and lines (list of Line mobjects)
         """
         chain: list[tuple[float, float]] = []
         lines: list = []
@@ -136,7 +159,18 @@ class Algorithm(MovingCameraScene):
 
 # Non-visual reference implementation
 def monotone_chain(points: list[tuple[float, float]]):
-    """Andrew's monotone chain convex hull. Returns hull vertices in CCW order."""
+    """
+    Andrew's monotone chain convex hull algorithm.
+    
+    Constructs convex hull by building lower and upper chains separately.
+    Time complexity: O(n log n) due to sorting.
+    
+    Args:
+        points (list[tuple[float, float]]): Input points as (x, y) tuples
+    
+    Returns:
+        list[tuple[float, float]]: Hull vertices in CCW order (empty if ≤ 1 points)
+    """
     pts = sorted(set(points))
     if len(pts) <= 1:
         return pts
@@ -160,13 +194,30 @@ def monotone_chain(points: list[tuple[float, float]]):
 
 
 def dist(p1, p2):
-    """Calculate Euclidean distance between two points"""
+    """
+    Calculate Euclidean distance between two points.
+    
+    Args:
+        p1 (tuple[float, float]): First point coordinates (x, y)
+        p2 (tuple[float, float]): Second point coordinates (x, y)
+    
+    Returns:
+        float: Euclidean distance between p1 and p2
+    """
     import math
     return math.sqrt((p2[0] - p1[0])**2 + (p2[1] - p1[1])**2)
 
 
 def convex_hull_area(hull_points):
-    """Calculate area of convex hull using Shoelace formula"""
+    """
+    Calculate area of convex hull using the Shoelace formula.
+    
+    Args:
+        hull_points (list[tuple[float, float]]): Ordered vertices of convex hull
+    
+    Returns:
+        float: Area of the convex hull (0.0 if less than 3 points)
+    """
     if len(hull_points) < 3:
         return 0.0
     
@@ -181,7 +232,18 @@ def convex_hull_area(hull_points):
 
 
 def convex_hull_perimeter(hull_points):
-    """Calculate perimeter of convex hull"""
+    """
+    Calculate perimeter of convex hull.
+    
+    Sums the Euclidean distances between consecutive vertices, including
+    the edge from the last vertex back to the first.
+    
+    Args:
+        hull_points (list[tuple[float, float]]): Ordered vertices of convex hull
+    
+    Returns:
+        float: Total perimeter length (0.0 if less than 2 points)
+    """
     if len(hull_points) < 2:
         return 0.0
     
@@ -197,7 +259,18 @@ def convex_hull_perimeter(hull_points):
 def point_in_convex_hull(point, hull_points):
     """
     Check if a point is inside, on edge, or outside the convex hull.
-    Returns: 'inside', 'on_edge', or 'outside'
+    
+    Uses cross product method to determine position. Checks if the point
+    maintains consistent orientation with all hull edges.
+    
+    Args:
+        point (tuple[float, float]): Point to test
+        hull_points (list[tuple[float, float]]): Ordered vertices of convex hull
+    
+    Returns:
+        str: 'inside' if point is strictly inside hull,
+             'on_edge' if point lies on hull boundary,
+             'outside' if point is exterior to hull
     """
     if len(hull_points) < 3:
         return 'outside'
@@ -233,12 +306,20 @@ def point_in_convex_hull(point, hull_points):
 
 def performance_analysis(dataset_sizes, distribution_name="custom"):
     """
-    Analyzes performance of Monotone Chain across different input sizes.
-    Generates and saves performance graphs to media/graphs/.
+    Analyze performance of Monotone Chain across different input sizes.
+    
+    Runs Monotone Chain algorithm on various dataset sizes, measures execution time,
+    and generates performance graphs comparing to theoretical O(n log n).
+    Saves graphs to media/graphs/ directory.
     
     Args:
-        dataset_sizes: List of tuples (n, points) where n is the size and points is the list of coordinates
-        distribution_name: Name of the distribution type for the graph title
+        dataset_sizes (list[tuple[int, list]]): List of tuples (n, points) where
+            n is dataset size and points is list of coordinate tuples
+        distribution_name (str, optional): Name of point distribution for graph
+            title. Defaults to "custom".
+    
+    Returns:
+        None (saves graphs to disk and prints analysis)
     """
     try:
         import matplotlib.pyplot as plt

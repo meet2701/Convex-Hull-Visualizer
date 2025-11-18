@@ -18,7 +18,18 @@ class Point:
 class Algorithm(MovingCameraScene):
 
     def Left_index(self, points: list[Point]):
-        """Finding the left most point"""
+        """
+        Find the leftmost point in a list of points.
+        
+        If multiple points have the same minimum x-coordinate, returns the one
+        with the highest y-coordinate.
+        
+        Args:
+            points (list[Point]): List of Point objects
+        
+        Returns:
+            int: Index of the leftmost point
+        """
         minn = 0
         for i in range(1, len(points)):
             if points[i].x < points[minn].x:
@@ -30,11 +41,18 @@ class Algorithm(MovingCameraScene):
 
     def orientation(self, p: Point, q: Point, r: Point):
         """
-        To find orientation of ordered triplet (p, q, r).
-        The function returns following values:
-        0 --> p, q and r are collinear
-        1 --> Clockwise
-        2 --> Counterclockwise
+        Determine the orientation of an ordered triplet of points (p, q, r).
+        
+        Uses the cross product to determine the direction of turn from p->q to q->r.
+        
+        Args:
+            p (Point): First point
+            q (Point): Second point
+            r (Point): Third point
+        
+        Returns:
+            int: COLLINEAR (0) if collinear, CLOCKWISE (1) if right turn,
+                 COUNTERCLOCKWISE (2) if left turn
         """
         val = (q.y - p.y) * (r.x - q.x) - (q.x - p.x) * (r.y - q.y)
         
@@ -46,7 +64,19 @@ class Algorithm(MovingCameraScene):
             return COUNTERCLOCKWISE
 
     def find_best_direction(self, reference_point: VMobject, other_points: list[VMobject], num_dirs=36):
-        """Finds the best direction to avoid drawing on top of lines"""
+        """
+        Find the optimal direction for placing labels to avoid overlapping lines.
+        
+        Evaluates multiple potential directions and selects the one farthest from other points.
+        
+        Args:
+            reference_point (VMobject): The point from which to place the label
+            other_points (list[VMobject]): List of other points to avoid
+            num_dirs (int): Number of directions to evaluate (default: 36)
+        
+        Returns:
+            np.ndarray: Unit direction vector (3D) indicating optimal label placement
+        """
         angles = np.linspace(0, 2*np.pi, num_dirs)
         potential_directions = [np.array([np.cos(a), np.sin(a), 0]) for a in angles]
         center = reference_point.get_center()
@@ -57,7 +87,21 @@ class Algorithm(MovingCameraScene):
         )
 
     def jarvis_march(self, points: list[Point]):
-        """Jarvis March (Gift Wrapping) Algorithm with Manim visualization"""
+        """
+        Execute Jarvis March (Gift Wrapping) algorithm with complete Manim visualization.
+        
+        Jarvis March computes the convex hull in O(nh) time by wrapping around the point set,
+        selecting the most counterclockwise point at each step.
+        
+        Args:
+            points (list[Point]): List of Point objects, must have > 2 points
+        
+        Returns:
+            None (displays animated visualization of the algorithm execution)
+        
+        Raises:
+            AssertionError: If points list is invalid or has ≤ 2 points
+        """
         
         assert isinstance(points, list) and len(points) > 2, "points must be a list of size > 2"
         
@@ -104,10 +148,10 @@ class Algorithm(MovingCameraScene):
             Create(vertical_line),
             points_mobs[l].animate.set_color("#00EFD1"),
             Write(leftmost_label),
-            run_time=0.8
+            run_time=0.4
         )
-        self.wait(0.5)
-        self.play(FadeOut(vertical_line), run_time=0.5)
+        self.wait(0.2)
+        self.play(FadeOut(vertical_line), run_time=0.3)
 
         # Initialize hull
         hull = []
@@ -119,7 +163,7 @@ class Algorithm(MovingCameraScene):
             FadeOut(leftmost_label),
             Write(p_label),
             points_mobs[p].animate.set_color(YELLOW),
-            run_time=0.5
+            run_time=0.3
         )
 
         # Orientation icons
@@ -155,92 +199,108 @@ class Algorithm(MovingCameraScene):
                 points_mobs[q].animate.set_color(BLUE),
                 Write(q_label),
                 Create(candidate_line),
-                run_time=0.5
+                run_time=0.25
             )
-            self.wait(0.3)
 
             # Check all points to find the most counterclockwise
+            # Show detailed animation for first 2 hull points, then fast mode
+            show_detailed = (iteration < 2)  # Detailed for first 2 points only
+            
             for i in range(n):
                 if i == p or i == q:
                     continue
                 
-                # Highlight test point
-                i_label = MathTex("i", font_size=28, color=PURPLE).next_to(points_mobs[i], UP, buff=0.2)
-                test_line = Line(
-                    points_mobs[p].get_center(),
-                    points_mobs[i].get_center(),
-                    color=PURPLE,
-                    stroke_width=2.0
-                )
-                
-                self.play(
-                    points_mobs[i].animate.set_color(PURPLE),
-                    Write(i_label),
-                    Create(test_line),
-                    run_time=0.3
-                )
-
-                # Check orientation
+                # Pre-compute orientation to decide whether to show this point
                 orient = self.orientation(points[p], points[i], points[q])
                 
-                # Show orientation indicator
-                best_dir = self.find_best_direction(points_mobs[p], [points_mobs[q], points_mobs[i]])
-                orient_icon = orientation_icons[orient].copy()
-                orient_label = orientation_labels[orient].copy()
-                orient_icon.next_to(points_mobs[p], best_dir, buff=0.3)
-                orient_label.next_to(orient_icon, best_dir, buff=0.1)
-                
-                self.play(
-                    Create(orient_icon),
-                    FadeIn(orient_label),
-                    run_time=0.3
-                )
-                self.wait(0.3)
-
-                if orient == COUNTERCLOCKWISE:
-                    # Update q to i
-                    self.play(
-                        FadeOut(orient_icon),
-                        FadeOut(orient_label),
-                        FadeOut(q_label),
-                        points_mobs[q].animate.set_color(WHITE),
-                        run_time=0.3
-                    )
-                    
-                    q = i
-                    
-                    # Transform test line to candidate line
-                    new_candidate_line = DashedLine(
+                if show_detailed:
+                    # DETAILED MODE: Show every point check (first 2 hull points)
+                    # Create test line for visualization
+                    i_label = MathTex("i", font_size=28, color=PURPLE).next_to(points_mobs[i], UP, buff=0.2)
+                    test_line = Line(
                         points_mobs[p].get_center(),
-                        points_mobs[q].get_center(),
-                        color=BLUE,
-                        dash_length=0.15,
+                        points_mobs[i].get_center(),
+                        color=PURPLE,
                         stroke_width=2.0
                     )
                     
                     self.play(
-                        Uncreate(candidate_line),
-                        test_line.animate.become(new_candidate_line),
-                        FadeOut(i_label),
-                        points_mobs[i].animate.set_color(BLUE),
-                        run_time=0.3
+                        points_mobs[i].animate.set_color(PURPLE),
+                        Write(i_label),
+                        Create(test_line),
+                        run_time=0.12
                     )
+
+                    # Show orientation result
+                    best_dir = self.find_best_direction(points_mobs[p], [points_mobs[q], points_mobs[i]])
+                    orient_icon = orientation_icons[orient].copy()
+                    orient_icon.next_to(points_mobs[p], best_dir, buff=0.3)
                     
-                    candidate_line = new_candidate_line
-                    q_label = MathTex("q", font_size=28, color=BLUE).next_to(points_mobs[q], DOWN, buff=0.2)
-                    self.play(Write(q_label), run_time=0.2)
+                    self.play(FadeIn(orient_icon), run_time=0.1)
+
+                    if orient == COUNTERCLOCKWISE:
+                        # Update q to i
+                        new_candidate_line = DashedLine(
+                            points_mobs[p].get_center(),
+                            points_mobs[i].get_center(),
+                            color=BLUE,
+                            dash_length=0.15,
+                            stroke_width=2.0
+                        )
+                        
+                        new_q_label = MathTex("q", font_size=28, color=BLUE).next_to(points_mobs[i], DOWN, buff=0.2)
+                        
+                        self.play(
+                            FadeOut(orient_icon),
+                            FadeOut(q_label),
+                            FadeOut(i_label),
+                            points_mobs[q].animate.set_color(WHITE),
+                            Uncreate(candidate_line),
+                            test_line.animate.become(new_candidate_line).set_style(stroke_color=BLUE, stroke_width=2.0),
+                            points_mobs[i].animate.set_color(BLUE),
+                            FadeIn(new_q_label),
+                            run_time=0.15
+                        )
+                        
+                        q = i
+                        candidate_line = new_candidate_line
+                        q_label = new_q_label
+                    else:
+                        # Not counterclockwise, remove test elements
+                        self.play(
+                            FadeOut(orient_icon),
+                            Uncreate(test_line),
+                            FadeOut(i_label),
+                            points_mobs[i].animate.set_color(WHITE),
+                            run_time=0.1
+                        )
                 else:
-                    # i is not more counterclockwise, remove it
-                    self.play(
-                        FadeOut(orient_icon),
-                        FadeOut(orient_label),
-                        Uncreate(test_line),
-                        FadeOut(i_label),
-                        points_mobs[i].animate.set_color(WHITE),
-                        run_time=0.3
-                    )
+                    # FAST MODE: Only update q silently when counterclockwise (after 2 points)
+                    if orient == COUNTERCLOCKWISE:
+                        q = i
+            
+            # In fast mode, update the visual q to match the computed q
+            if not show_detailed:
+                # We computed q silently, now show the final result quickly
+                new_candidate_line = DashedLine(
+                    points_mobs[p].get_center(),
+                    points_mobs[q].get_center(),
+                    color=BLUE,
+                    dash_length=0.15,
+                    stroke_width=2.0
+                )
+                new_q_label = MathTex("q", font_size=28, color=BLUE).next_to(points_mobs[q], DOWN, buff=0.2)
                 
-                self.wait(0.2)
+                self.play(
+                    FadeOut(q_label),
+                    Uncreate(candidate_line),
+                    Create(new_candidate_line),
+                    points_mobs[q].animate.set_color(BLUE),
+                    FadeIn(new_q_label),
+                    run_time=0.15
+                )
+                candidate_line = new_candidate_line
+                q_label = new_q_label
 
             # q is the most counterclockwise point, add to hull
             hull_line = Line(
@@ -251,51 +311,48 @@ class Algorithm(MovingCameraScene):
                 z_index=1
             )
             
+            # CRITICAL: Clean up candidate_line by transforming it
             self.play(
                 ReplacementTransform(candidate_line, hull_line),
-                run_time=0.5
+                FadeOut(q_label),
+                run_time=0.25
             )
             hull_lines.append(hull_line)
             
             # Set p as q for next iteration
             self.play(
-                FadeOut(p_label),
+                FadeOut(p_label) if 'p_label' in locals() else Wait(0),
                 points_mobs[p].animate.set_color(ORANGE),
-                run_time=0.3
+                run_time=0.15
             )
             
             p = q
             
             # Check if we've returned to the starting point
             if p == l:
-                self.play(FadeOut(q_label), run_time=0.3)
                 break
             
-            self.play(
-                FadeOut(q_label),
-                points_mobs[p].animate.set_color(YELLOW),
-                run_time=0.3
-            )
+            # Move to next p (continue loop)
+            points_mobs[p].set_color(YELLOW)
             
             p_label = MathTex("p", font_size=28, color=YELLOW).next_to(points_mobs[p], UP, buff=0.2)
-            self.play(Write(p_label), run_time=0.3)
+            self.play(Write(p_label), run_time=0.15)
             
             iteration += 1
-            self.wait(0.3)
 
-        # Final visualization
-        convex_hull_text = Text("Convex Hull - Jarvis March", font_size=40, color=ORANGE, weight=BOLD)
-        convex_hull_text.to_edge(UP, buff=0.5).shift(RIGHT * 2)
+        # Final visualization - NO camera movement, stay on hull
+        convex_hull_text = Text("Convex Hull - Jarvis March", font_size=36, color=ORANGE, weight=BOLD)
+        convex_hull_text.to_edge(DOWN, buff=0.5).shift(RIGHT * 7)  # Bottom, shifted right
         
-        anims = [Write(convex_hull_text)]
+        anims = [FadeIn(convex_hull_text)]  # Clean fade-in, no left-to-right animation
         for i in range(n):
             if i in hull:
                 anims.append(points_mobs[i].animate.set_color(ORANGE))
             else:
                 anims.append(points_mobs[i].animate.set_opacity(0.3))
         
-        self.play(anims, run_time=0.8)
-        self.wait(3)
+        self.play(*anims, run_time=0.5)
+        self.wait(2)
 
     def construct(self):
         points = [
@@ -309,8 +366,20 @@ class Algorithm(MovingCameraScene):
         self.jarvis_march(points)
 
 
+# Non-visual helper functions for console-only execution
 def Left_index(points: list[Point]):
-    """Finding the left most point"""
+    """
+    Find the leftmost point in a list of points.
+    
+    If multiple points have the same minimum x-coordinate, returns the one
+    with the highest y-coordinate.
+    
+    Args:
+        points (list[Point]): List of Point objects
+    
+    Returns:
+        int: Index of the leftmost point
+    """
     minn = 0
     for i in range(1, len(points)):
         if points[i].x < points[minn].x:
@@ -323,11 +392,18 @@ def Left_index(points: list[Point]):
 
 def orientation(p: Point, q: Point, r: Point):
     """
-    To find orientation of ordered triplet (p, q, r).
-    The function returns following values:
-    0 --> p, q and r are collinear
-    1 --> Clockwise
-    2 --> Counterclockwise
+    Determine the orientation of an ordered triplet of points (p, q, r).
+    
+    Uses the cross product to determine the direction of turn from p->q to q->r.
+    
+    Args:
+        p (Point): First point
+        q (Point): Second point
+        r (Point): Third point
+    
+    Returns:
+        int: COLLINEAR (0) if collinear, CLOCKWISE (1) if right turn,
+             COUNTERCLOCKWISE (2) if left turn
     """
     val = (q.y - p.y) * (r.x - q.x) - (q.x - p.x) * (r.y - q.y)
     
@@ -340,12 +416,29 @@ def orientation(p: Point, q: Point, r: Point):
 
 
 def dist(p1: Point, p2: Point) -> float:
-    """Calculate Euclidean distance between two points"""
+    """
+    Calculate the Euclidean distance between two points.
+    
+    Args:
+        p1 (Point): First point
+        p2 (Point): Second point
+    
+    Returns:
+        float: Euclidean distance between p1 and p2
+    """
     return math.sqrt((p2.x - p1.x)**2 + (p2.y - p1.y)**2)
 
 
 def convex_hull_area(hull_points: list[Point]) -> float:
-    """Calculate area of convex hull using Shoelace formula"""
+    """
+    Calculate the area of a convex hull using the Shoelace formula.
+    
+    Args:
+        hull_points (list[Point]): Hull vertices in order
+    
+    Returns:
+        float: Area of the convex hull in square units
+    """
     if len(hull_points) < 3:
         return 0.0
     
@@ -360,7 +453,15 @@ def convex_hull_area(hull_points: list[Point]) -> float:
 
 
 def convex_hull_perimeter(hull_points: list[Point]) -> float:
-    """Calculate perimeter of convex hull"""
+    """
+    Calculate the perimeter of a convex hull.
+    
+    Args:
+        hull_points (list[Point]): Hull vertices in order
+    
+    Returns:
+        float: Perimeter of the convex hull in units
+    """
     if len(hull_points) < 2:
         return 0.0
     
@@ -375,19 +476,24 @@ def convex_hull_perimeter(hull_points: list[Point]) -> float:
 
 def point_in_convex_hull(point: Point, hull_points: list[Point]) -> str:
     """
-    Check if a point is inside, on edge, or outside the convex hull.
-    Returns: 'inside', 'on_edge', or 'outside'
+    Check if a point is inside, on an edge, or outside a convex hull.
+    
+    Args:
+        point (Point): Point to test
+        hull_points (list[Point]): Hull vertices in order
+    
+    Returns:
+        str: 'inside' if point is inside hull, 'on_edge' if on boundary, 'outside' otherwise
     """
     if len(hull_points) < 3:
         return 'outside'
     
     n = len(hull_points)
-    epsilon = 1e-9  # Tolerance for floating-point comparison
+    epsilon = 1e-9
     
     # Check if point is on any edge
     for i in range(n):
         j = (i + 1) % n
-        # Check if point is collinear with edge and within bounds
         if orientation(hull_points[i], hull_points[j], point) == COLLINEAR:
             # Check if point is between hull_points[i] and hull_points[j]
             min_x = min(hull_points[i].x, hull_points[j].x)
@@ -400,7 +506,6 @@ def point_in_convex_hull(point: Point, hull_points: list[Point]) -> str:
                 return 'on_edge'
     
     # Check if point is inside using cross product method
-    # All cross products should have the same sign for a point inside convex hull
     for i in range(n):
         j = (i + 1) % n
         if orientation(hull_points[i], hull_points[j], point) == CLOCKWISE:
@@ -410,7 +515,16 @@ def point_in_convex_hull(point: Point, hull_points: list[Point]) -> str:
 
 
 def convexHull(points: list[Point], n: int):
-    """Jarvis March algorithm without visualization"""
+    """
+    Compute convex hull using Jarvis March algorithm (non-visual).
+    
+    Args:
+        points (list[Point]): List of Point objects
+        n (int): Number of points
+    
+    Returns:
+        list[Point]: Convex hull vertices in counterclockwise order
+    """
     
     if n < 3:
         return []

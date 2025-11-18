@@ -40,11 +40,11 @@ Thumbs.db
 
 #LOGGING MDs
 Changes_implemented.md
-comprehensive_benchmark_fixed.py
+# comprehensive_benchmark_fixed.py
 generate_test_datasets.py
 test_improved_shapes.py
 visualize_shapes.py
-shape_distribution_benchmark.py
+# shape_distribution_benchmark.py
 *.json
 *.jpg
 

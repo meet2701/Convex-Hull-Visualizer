@@ -7,8 +7,17 @@ class Algorithm(MovingCameraScene):
 
     def findSide(self, p1: tuple[float, float], p2: tuple[float, float], p: tuple[float, float]):
         """
-        Returns the side of point p with respect to line joining points p1 and p2.
-        Returns: 1 if left side, -1 if right side, 0 if collinear
+        Determine which side of a line a point lies on.
+        
+        Uses the cross product to determine position relative to the directed line from p1 to p2.
+        
+        Args:
+            p1 (tuple[float, float]): First endpoint of line as (x, y)
+            p2 (tuple[float, float]): Second endpoint of line as (x, y)
+            p (tuple[float, float]): Point to test as (x, y)
+        
+        Returns:
+            int: 1 if point is on left side, -1 if on right side, 0 if collinear
         """
         val = (p[1] - p1[1]) * (p2[0] - p1[0]) - (p2[1] - p1[1]) * (p[0] - p1[0])
         
@@ -19,11 +28,38 @@ class Algorithm(MovingCameraScene):
         return 0
 
     def lineDist(self, p1: tuple[float, float], p2: tuple[float, float], p: tuple[float, float]):
-        """Returns a value proportional to the distance between point p and the line joining p1 and p2"""
+        """
+        Calculate a value proportional to the perpendicular distance from point to line.
+        
+        Returns the absolute value of the cross product, which is proportional to
+        the perpendicular distance from p to the line through p1 and p2.
+        
+        Args:
+            p1 (tuple[float, float]): First endpoint of line as (x, y)
+            p2 (tuple[float, float]): Second endpoint of line as (x, y)
+            p (tuple[float, float]): Point to test as (x, y)
+        
+        Returns:
+            float: Value proportional to perpendicular distance
+        """
         return abs((p[1] - p1[1]) * (p2[0] - p1[0]) - (p2[1] - p1[1]) * (p[0] - p1[0]))
 
     def quickhull_visual(self, points: list[tuple[float, float]]):
-        """QuickHull algorithm with Manim visualization"""
+        """
+        Execute QuickHull algorithm with complete Manim visualization.
+        
+        QuickHull is a divide-and-conquer algorithm that recursively finds the farthest
+        point from a line and builds the hull. Average O(n log n), worst O(n²) complexity.
+        
+        Args:
+            points (list[tuple[float, float]]): List of points as (x, y) tuples, must have ≥ 3 points
+        
+        Returns:
+            None (displays animated visualization of the algorithm execution)
+        
+        Raises:
+            AssertionError: If points list is invalid or has fewer than 3 points
+        """
         
         assert isinstance(points, list) and len(points) >= 3, "points must be a list of size >= 3"
         
@@ -128,7 +164,25 @@ class Algorithm(MovingCameraScene):
         self.wait(3)
 
     def quickhull_recursive(self, points, n, p1, p2, side, points_mobs, parent_line, color):
-        """Recursive QuickHull with visualization"""
+        """
+        Recursive helper for QuickHull with visualization.
+        
+        Finds the farthest point from line p1-p2 on the specified side, then recursively
+        processes the two new line segments formed.
+        
+        Args:
+            points (list): All points in the set
+            n (int): Number of points
+            p1 (tuple[float, float]): First endpoint of current line
+            p2 (tuple[float, float]): Second endpoint of current line
+            side (int): Side to process (1 or -1)
+            points_mobs (dict): Mapping of points to their Manim Dot objects
+            parent_line (Line): Parent line object for animation
+            color (str): Color for visualization
+        
+        Returns:
+            None (updates hull visualization in place)
+        """
         
         self.recursion_depth += 1
         if self.recursion_depth > self.max_recursion_depth:
@@ -237,22 +291,48 @@ class Algorithm(MovingCameraScene):
         
         self.recursion_depth -= 1
 
-    def project_point_on_line(self, p, p1, p2):
-        """Project point p onto line segment p1-p2"""
-        x0, y0 = p
+    def project_point_on_line(self, point, p1, p2):
+        """
+        Project a point onto a line segment defined by two points.
+        
+        Calculates the perpendicular projection of a point onto the line formed by
+        p1 and p2 using vector projection.
+        
+        Args:
+            point (tuple[float, float]): Point to project
+            p1 (tuple[float, float]): First endpoint of line
+            p2 (tuple[float, float]): Second endpoint of line
+        
+        Returns:
+            tuple[float, float, float]: Projected point coordinates (x, y, z) for Manim
+        """
+        x, y = point
         x1, y1 = p1
         x2, y2 = p2
         
+        # Vector from p1 to p2
         dx = x2 - x1
         dy = y2 - y1
         
-        if dx == 0 and dy == 0:
+        # Vector from p1 to point
+        px = x - x1
+        py = y - y1
+        
+        # Project point onto line using dot product
+        # t = (p - p1) · (p2 - p1) / |p2 - p1|²
+        line_length_sq = dx * dx + dy * dy
+        
+        if line_length_sq == 0:
+            # p1 and p2 are the same point
             return (x1, y1, 0)
         
-        t = ((x0 - x1) * dx + (y0 - y1) * dy) / (dx * dx + dy * dy)
-        t = max(0, min(1, t))
+        t = (px * dx + py * dy) / line_length_sq
         
-        return (x1 + t * dx, y1 + t * dy, 0)
+        # Calculate projected point
+        proj_x = x1 + t * dx
+        proj_y = y1 + t * dy
+        
+        return (proj_x, proj_y, 0)
 
     def construct(self):
         points = [
@@ -267,7 +347,20 @@ class Algorithm(MovingCameraScene):
 
 # Non-visual implementation
 def findSide(p1, p2, p):
-    """Returns the side of point p with respect to line joining points p1 and p2"""
+    """
+    Determine which side of a line a point lies on.
+    
+    Computes the cross product to determine the orientation of point p
+    relative to the directed line from p1 to p2.
+    
+    Args:
+        p1 (tuple[float, float]): First point defining the line
+        p2 (tuple[float, float]): Second point defining the line
+        p (tuple[float, float]): Point to test
+    
+    Returns:
+        int: 1 if point is left of line, -1 if right, 0 if collinear
+    """
     val = (p[1] - p1[1]) * (p2[0] - p1[0]) - (p2[1] - p1[1]) * (p[0] - p1[0])
     
     if val > 0:
@@ -278,13 +371,30 @@ def findSide(p1, p2, p):
 
 
 def dist(p1, p2):
-    """Calculate Euclidean distance between two points"""
+    """
+    Calculate Euclidean distance between two points.
+    
+    Args:
+        p1 (tuple[float, float]): First point coordinates (x, y)
+        p2 (tuple[float, float]): Second point coordinates (x, y)
+    
+    Returns:
+        float: Euclidean distance between p1 and p2
+    """
     import math
     return math.sqrt((p2[0] - p1[0])**2 + (p2[1] - p1[1])**2)
 
 
 def convex_hull_area(hull_points):
-    """Calculate area of convex hull using Shoelace formula"""
+    """
+    Calculate area of convex hull using the Shoelace formula.
+    
+    Args:
+        hull_points (list[tuple[float, float]]): Ordered vertices of convex hull
+    
+    Returns:
+        float: Area of the convex hull (0.0 if less than 3 points)
+    """
     if len(hull_points) < 3:
         return 0.0
     
@@ -299,7 +409,18 @@ def convex_hull_area(hull_points):
 
 
 def convex_hull_perimeter(hull_points):
-    """Calculate perimeter of convex hull"""
+    """
+    Calculate perimeter of convex hull.
+    
+    Sums the Euclidean distances between consecutive vertices, including
+    the edge from the last vertex back to the first.
+    
+    Args:
+        hull_points (list[tuple[float, float]]): Ordered vertices of convex hull
+    
+    Returns:
+        float: Total perimeter length (0.0 if less than 2 points)
+    """
     if len(hull_points) < 2:
         return 0.0
     
@@ -315,7 +436,18 @@ def convex_hull_perimeter(hull_points):
 def point_in_convex_hull(point, hull_points):
     """
     Check if a point is inside, on edge, or outside the convex hull.
-    Returns: 'inside', 'on_edge', or 'outside'
+    
+    Uses cross product method to determine position. Checks if the point
+    maintains consistent orientation with all hull edges.
+    
+    Args:
+        point (tuple[float, float]): Point to test
+        hull_points (list[tuple[float, float]]): Ordered vertices of convex hull
+    
+    Returns:
+        str: 'inside' if point is strictly inside hull,
+             'on_edge' if point lies on hull boundary,
+             'outside' if point is exterior to hull
     """
     if len(hull_points) < 3:
         return 'outside'
@@ -353,12 +485,41 @@ def point_in_convex_hull(point, hull_points):
 
 
 def lineDist(p1, p2, p):
-    """Returns distance between point p and line joining p1 and p2"""
+    """
+    Calculate value proportional to perpendicular distance from point to line.
+    
+    Returns absolute value of cross product between vectors (p1→p2) and (p1→p),
+    which is proportional to the perpendicular distance.
+    
+    Args:
+        p1 (tuple[float, float]): First point defining the line
+        p2 (tuple[float, float]): Second point defining the line
+        p (tuple[float, float]): Point to measure distance from
+    
+    Returns:
+        float: Value proportional to perpendicular distance (not normalized)
+    """
     return abs((p[1] - p1[1]) * (p2[0] - p1[0]) - (p2[1] - p1[1]) * (p[0] - p1[0]))
 
 
 def quickHull(a, n, p1, p2, side, hull):
-    """QuickHull recursive function"""
+    """
+    Recursive QuickHull algorithm implementation (non-visual).
+    
+    Finds points on the convex hull by recursively partitioning points
+    based on their distance from line segments.
+    
+    Args:
+        a (list[tuple[float, float]]): List of all points
+        n (int): Number of points
+        p1 (tuple[float, float]): First endpoint of current line segment
+        p2 (tuple[float, float]): Second endpoint of current line segment
+        side (int): Side indicator (1 or -1)
+        hull (set): Set to accumulate hull points (modified in place)
+    
+    Returns:
+        None (modifies hull set in place)
+    """
     ind = -1
     max_dist = 0
 
@@ -382,7 +543,19 @@ def quickHull(a, n, p1, p2, side, hull):
 
 
 def printHull(a, n):
-    """Main function to find and print convex hull"""
+    """
+    Main function to find and print convex hull using QuickHull.
+    
+    Entry point for non-visual QuickHull algorithm. Finds extreme points
+    and initiates recursive hull construction.
+    
+    Args:
+        a (list[tuple[float, float]]): List of input points
+        n (int): Number of points
+    
+    Returns:
+        list[tuple[float, float]]: Convex hull vertices (empty list if n < 3)
+    """
     if n < 3:
         print("Convex hull not possible")
         return []
@@ -412,12 +585,20 @@ def printHull(a, n):
 
 def performance_analysis(dataset_sizes, distribution_name="custom"):
     """
-    Analyzes performance of QuickHull across different input sizes.
-    Generates and saves performance graphs to media/graphs/.
+    Analyze performance of QuickHull across different input sizes.
+    
+    Runs QuickHull on various dataset sizes, measures execution time,
+    and generates performance graphs comparing to theoretical O(n log n).
+    Saves graphs to media/graphs/ directory.
     
     Args:
-        dataset_sizes: List of tuples (n, points) where n is the size and points is the list of coordinates
-        distribution_name: Name of the distribution type for the graph title
+        dataset_sizes (list[tuple[int, list]]): List of tuples (n, points) where
+            n is dataset size and points is list of coordinate tuples
+        distribution_name (str, optional): Name of point distribution for graph
+            title. Defaults to "custom".
+    
+    Returns:
+        None (saves graphs to disk and prints analysis)
     """
     try:
         import matplotlib.pyplot as plt

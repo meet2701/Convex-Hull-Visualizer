@@ -7,9 +7,20 @@ mid = [0, 0]
 
 class Algorithm(MovingCameraScene):
     def make_side_label(self, text, side="left", font_size=20, color=WHITE):
-        """Create a text label pinned to the left or right middle of the camera frame.
-        Keeps constant screen size across zooms and avoids overlapping the center.
-        side: "left" | "right"
+        """
+        Create a text label pinned to the left or right middle of the camera frame.
+        
+        Label maintains constant screen size across zooms and stays positioned
+        at the frame edge without overlapping the center content.
+        
+        Args:
+            text (str): Text content for the label
+            side (str, optional): Position side, "left" or "right". Defaults to "left".
+            font_size (int, optional): Font size in points. Defaults to 20.
+            color (str, optional): Text color. Defaults to WHITE.
+        
+        Returns:
+            Text: Manim Text object with updater for positioning
         """
         lbl = Text(text, font_size=font_size, color=color)
         # Cache initial metrics for scale compensation vs. camera zoom
@@ -39,6 +50,19 @@ class Algorithm(MovingCameraScene):
         lbl.add_updater(_pin)
         return lbl
     def orientation(self, a, b, c):
+        """
+        Determine orientation of ordered triplet (a, b, c).
+        
+        Computes cross product to determine turn direction from a→b→c.
+        
+        Args:
+            a (tuple[float, float]): First point (x, y)
+            b (tuple[float, float]): Second point (x, y)
+            c (tuple[float, float]): Third point (x, y)
+        
+        Returns:
+            int: 1 if counter-clockwise turn, -1 if clockwise, 0 if collinear
+        """
         # Returns 1 if counter-clockwise, -1 if clockwise, 0 if collinear
         res = (b[1] - a[1]) * (c[0] - b[0]) - (c[1] - b[1]) * (b[0] - a[0])
         if res == 0:
@@ -46,10 +70,34 @@ class Algorithm(MovingCameraScene):
         return 1 if res > 0 else -1
 
     def _key(self, p, nd: int = 6):
-        """Canonicalize a point tuple for dict keys to avoid float rounding mismatches."""
+        """
+        Canonicalize a point tuple for dictionary keys.
+        
+        Rounds point coordinates to avoid floating-point rounding mismatches
+        when using points as dictionary keys.
+        
+        Args:
+            p (tuple[float, float]): Point coordinates (x, y)
+            nd (int, optional): Number of decimal places to round. Defaults to 6.
+        
+        Returns:
+            tuple[float, float]: Rounded point coordinates
+        """
         return (round(p[0], nd), round(p[1], nd))
 
     def brute_hull(self, pts):
+        """
+        Compute convex hull for small point sets (≤5 points) using brute force.
+        
+        Tests all pairs of points to find hull edges where all other points
+        lie on one side. Sorts result in CCW order around centroid.
+        
+        Args:
+            pts (list[tuple[float, float]]): List of points
+        
+        Returns:
+            list[tuple[float, float]]: Hull vertices in CCW order
+        """
         # Port of provided bruteHull for <=5 points
         global mid
         s = set()
@@ -85,6 +133,19 @@ class Algorithm(MovingCameraScene):
         return [tuple(p) for p in ret]
 
     def compare(self, p1, q1):
+        """
+        Comparator function for sorting points CCW around global midpoint.
+        
+        Sorts points by quadrant first, then by polar angle within each quadrant.
+        Used by brute_hull for arranging hull vertices.
+        
+        Args:
+            p1 (list[float, float]): First point
+            q1 (list[float, float]): Second point
+        
+        Returns:
+            int: -1 if p1 < q1, 1 if p1 > q1 in CCW order
+        """
         p = [p1[0] - mid[0], p1[1] - mid[1]]
         q = [q1[0] - mid[0], q1[1] - mid[1]]
         def quad(p):
@@ -101,6 +162,18 @@ class Algorithm(MovingCameraScene):
         return -1 if p[1] * q[0] < q[1] * p[0] else 1
 
     def draw_hull_lines(self, hull_pts, points_mobs, color=YELLOW, stroke=3.0):
+        """
+        Create Line mobjects connecting consecutive hull vertices.
+        
+        Args:
+            hull_pts (list[tuple[float, float]]): Ordered hull vertices
+            points_mobs (dict): Mapping of point keys to Dot mobjects
+            color (str, optional): Line color. Defaults to YELLOW.
+            stroke (float, optional): Line stroke width. Defaults to 3.0.
+        
+        Returns:
+            list[Line]: List of Line mobjects forming the hull boundary
+        """
         lines = []
         if len(hull_pts) < 2:
             return lines
@@ -113,6 +186,15 @@ class Algorithm(MovingCameraScene):
         return lines
 
     def rightmost_index(self, poly):
+        """
+        Find index of rightmost point in polygon.
+        
+        Args:
+            poly (list[tuple[float, float]]): Polygon vertices
+        
+        Returns:
+            int: Index of rightmost point (largest x-coordinate)
+        """
         idx = 0
         for i in range(1, len(poly)):
             if poly[i][0] > poly[idx][0]:
@@ -120,6 +202,15 @@ class Algorithm(MovingCameraScene):
         return idx
 
     def leftmost_index(self, poly):
+        """
+        Find index of leftmost point in polygon.
+        
+        Args:
+            poly (list[tuple[float, float]]): Polygon vertices
+        
+        Returns:
+            int: Index of leftmost point (smallest x-coordinate)
+        """
         idx = 0
         for i in range(1, len(poly)):
             if poly[i][0] < poly[idx][0]:
@@ -127,6 +218,21 @@ class Algorithm(MovingCameraScene):
         return idx
 
     def find_upper_lower_tangents_animated(self, A, B, points_mobs):
+        """
+        Find upper and lower tangent lines between two convex hulls with animation.
+        
+        Animates the search process for common tangent lines, showing candidate
+        lines and rotations until tangents are found.
+        
+        Args:
+            A (list[tuple[float, float]]): Left hull vertices in CCW order
+            B (list[tuple[float, float]]): Right hull vertices in CCW order
+            points_mobs (dict): Mapping of point keys to Dot mobjects
+        
+        Returns:
+            tuple[int, int, int, int]: Indices (upper_a, upper_b, lower_a, lower_b)
+                for tangent endpoints in hulls A and B
+        """
         n1, n2 = len(A), len(B)
         ia = self.rightmost_index(A)
         ib = self.leftmost_index(B)
@@ -197,6 +303,21 @@ class Algorithm(MovingCameraScene):
         return (uppera, upperb, lowera, lowerb)
 
     def merge_polygons_animated(self, A, B, points_mobs, final=False):
+        """
+        Merge two convex hulls into one with animated visualization.
+        
+        Finds tangent lines between hulls A and B, then stitches them together
+        to form the merged convex hull.
+        
+        Args:
+            A (list[tuple[float, float]]): Left hull vertices in CCW order
+            B (list[tuple[float, float]]): Right hull vertices in CCW order
+            points_mobs (dict): Mapping of point keys to Dot mobjects
+            final (bool, optional): Whether this is the final merge. Defaults to False.
+        
+        Returns:
+            tuple[list, list]: Merged hull vertices and list of Line mobjects
+        """
         # Compute tangents with animation
         ua, ub, la, lb = self.find_upper_lower_tangents_animated(A, B, points_mobs)
         n1, n2 = len(A), len(B)
@@ -220,6 +341,21 @@ class Algorithm(MovingCameraScene):
         return ret, lines
 
     def animate_divide(self, pts, points_mobs, depth=0):
+        """
+        Recursively divide point set and merge convex hulls with animation.
+        
+        Implements divide-and-conquer convex hull algorithm with visualization.
+        Base case uses brute force for ≤5 points, otherwise splits at median
+        and recursively solves subproblems.
+        
+        Args:
+            pts (list[tuple[float, float]]): Sorted points to compute hull for
+            points_mobs (dict): Mapping of point keys to Dot mobjects
+            depth (int, optional): Current recursion depth for labeling. Defaults to 0.
+        
+        Returns:
+            tuple[list, list]: Hull vertices and list of Line mobjects
+        """
         # Base case
         if len(pts) <= 5:
             hull = self.brute_hull(pts)
@@ -391,6 +527,15 @@ class Algorithm(MovingCameraScene):
 
 # Console-only reference: exact provided D&C (optional to run)
 def quad(p):
+    """
+    Determine which quadrant a point lies in.
+    
+    Args:
+        p (list[float, float]): Point coordinates [x, y]
+    
+    Returns:
+        int: Quadrant number (1-4), with 1 = +x/+y, counterclockwise
+    """
     if p[0] >= 0 and p[1] >= 0:
         return 1
     if p[0] <= 0 and p[1] >= 0:
@@ -401,6 +546,17 @@ def quad(p):
 
 
 def orientation(a, b, c):
+    """
+    Determine orientation of ordered triplet (a, b, c).
+    
+    Args:
+        a (tuple[float, float]): First point (x, y)
+        b (tuple[float, float]): Second point (x, y)
+        c (tuple[float, float]): Third point (x, y)
+    
+    Returns:
+        int: 1 if CCW turn, -1 if CW turn, 0 if collinear
+    """
     res = (b[1]-a[1]) * (c[0]-b[0]) - (c[1]-b[1]) * (b[0]-a[0])
     if res == 0:
         return 0
@@ -410,6 +566,18 @@ def orientation(a, b, c):
 
 
 def compare(p1, q1):
+    """
+    Comparator function for sorting points CCW around global midpoint.
+    
+    Sorts points by quadrant first, then by polar angle within each quadrant.
+    
+    Args:
+        p1 (list[float, float]): First point
+        q1 (list[float, float]): Second point
+    
+    Returns:
+        int: -1 if p1 < q1, 1 if p1 >= q1 in CCW order
+    """
     p = [p1[0]-mid[0], p1[1]-mid[1]]
     q = [q1[0]-mid[0], q1[1]-mid[1]]
     one = quad(p)
@@ -422,6 +590,19 @@ def compare(p1, q1):
 
 
 def merger(a, b):
+    """
+    Merge two convex hulls into one (non-visual version).
+    
+    Finds upper and lower tangent lines between hulls, then stitches
+    them together to form the merged convex hull.
+    
+    Args:
+        a (list[list[float]]): Left hull vertices in CCW order
+        b (list[list[float]]): Right hull vertices in CCW order
+    
+    Returns:
+        list[list[float]]: Merged hull vertices in CCW order
+    """
     n1, n2 = len(a), len(b)
     ia, ib = 0, 0
     for i in range(1, n1):
@@ -508,6 +689,18 @@ def merger(a, b):
 
 
 def bruteHull(a):
+    """
+    Compute convex hull using brute force method (non-visual).
+    
+    Tests all pairs of points to find hull edges where all other points
+    lie on one side. Sorts result in CCW order around centroid.
+    
+    Args:
+        a (list[list[float]]): List of points as [x, y] lists
+    
+    Returns:
+        list[list[float]]: Hull vertices in CCW order
+    """
     global mid
     s = set()
     for i in range(len(a)):
@@ -541,13 +734,30 @@ def bruteHull(a):
 
 
 def dist(p1, p2):
-    """Calculate Euclidean distance between two points"""
+    """
+    Calculate Euclidean distance between two points.
+    
+    Args:
+        p1 (tuple[float, float]): First point coordinates (x, y)
+        p2 (tuple[float, float]): Second point coordinates (x, y)
+    
+    Returns:
+        float: Euclidean distance between p1 and p2
+    """
     import math
     return math.sqrt((p2[0] - p1[0])**2 + (p2[1] - p1[1])**2)
 
 
 def convex_hull_area(hull_points):
-    """Calculate area of convex hull using Shoelace formula"""
+    """
+    Calculate area of convex hull using the Shoelace formula.
+    
+    Args:
+        hull_points (list[tuple[float, float]]): Ordered vertices of convex hull
+    
+    Returns:
+        float: Area of the convex hull (0.0 if less than 3 points)
+    """
     if len(hull_points) < 3:
         return 0.0
     
@@ -562,7 +772,18 @@ def convex_hull_area(hull_points):
 
 
 def convex_hull_perimeter(hull_points):
-    """Calculate perimeter of convex hull"""
+    """
+    Calculate perimeter of convex hull.
+    
+    Sums the Euclidean distances between consecutive vertices, including
+    the edge from the last vertex back to the first.
+    
+    Args:
+        hull_points (list[tuple[float, float]]): Ordered vertices of convex hull
+    
+    Returns:
+        float: Total perimeter length (0.0 if less than 2 points)
+    """
     if len(hull_points) < 2:
         return 0.0
     
@@ -578,7 +799,18 @@ def convex_hull_perimeter(hull_points):
 def point_in_convex_hull(point, hull_points):
     """
     Check if a point is inside, on edge, or outside the convex hull.
-    Returns: 'inside', 'on_edge', or 'outside'
+    
+    Uses cross product method to determine position. Checks if the point
+    maintains consistent orientation with all hull edges.
+    
+    Args:
+        point (tuple[float, float]): Point to test
+        hull_points (list[tuple[float, float]]): Ordered vertices of convex hull
+    
+    Returns:
+        str: 'inside' if point is strictly inside hull,
+             'on_edge' if point lies on hull boundary,
+             'outside' if point is exterior to hull
     """
     if len(hull_points) < 3:
         return 'outside'
@@ -634,6 +866,18 @@ def point_in_convex_hull(point, hull_points):
 
 
 def divide(a):
+    """
+    Recursively compute convex hull using divide-and-conquer (non-visual).
+    
+    Base case uses brute force for ≤5 points, otherwise splits at median
+    and merges the two sub-hulls.
+    
+    Args:
+        a (list[list[float]]): Sorted list of points as [x, y] lists
+    
+    Returns:
+        list[list[float]]: Convex hull vertices in CCW order
+    """
     if len(a) <= 5:
         return bruteHull(a)
     left = a[: len(a)//2]
@@ -643,12 +887,20 @@ def divide(a):
 
 def performance_analysis(dataset_sizes, distribution_name="custom"):
     """
-    Analyzes performance of Divide & Conquer across different input sizes.
-    Generates and saves performance graphs to media/graphs/.
+    Analyze performance of Divide & Conquer across different input sizes.
+    
+    Runs D&C convex hull algorithm on various dataset sizes, measures execution time,
+    and generates performance graphs comparing to theoretical O(n log n).
+    Saves graphs to media/graphs/ directory.
     
     Args:
-        dataset_sizes: List of tuples (n, points) where n is the size and points is the list of coordinates
-        distribution_name: Name of the distribution type for the graph title
+        dataset_sizes (list[tuple[int, list]]): List of tuples (n, points) where
+            n is dataset size and points is list of coordinate tuples
+        distribution_name (str, optional): Name of point distribution for graph
+            title. Defaults to "custom".
+    
+    Returns:
+        None (saves graphs to disk and prints analysis)
     """
     try:
         import matplotlib.pyplot as plt

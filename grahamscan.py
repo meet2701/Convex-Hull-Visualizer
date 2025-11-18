@@ -12,22 +12,69 @@ CLOCKWISE = -1
 class Algorithm(MovingCameraScene):
 
     def orientation(self, p1: tuple[float,float], p2: tuple[float,float], p3: tuple[float,float]):
+        """
+        Determine the orientation of an ordered triplet of points (p1, p2, p3).
+        
+        Uses the cross product to determine the direction of turn from p1->p2 to p2->p3.
+        
+        Args:
+            p1 (tuple[float, float]): First point as (x, y)
+            p2 (tuple[float, float]): Second point as (x, y)
+            p3 (tuple[float, float]): Third point as (x, y)
+        
+        Returns:
+            int: COUNTERCLOCKWISE (1) if left turn, CLOCKWISE (-1) if right turn,
+                 COLLINEAR (0) if points are collinear
+        """
         x1, y1, x2, y2, x3, y3 = *p1, *p2, *p3
         diff = (y3-y2)*(x2-x1) - (y2-y1)*(x3-x2)
         return COUNTERCLOCKWISE if diff > 0 else (CLOCKWISE if diff < 0 else COLLINEAR)
 
     def dist(self, p1: tuple[float,float], p2: tuple[float,float]):
+        """
+        Calculate the Euclidean distance between two points.
+        
+        Args:
+            p1 (tuple[float, float]): First point as (x, y)
+            p2 (tuple[float, float]): Second point as (x, y)
+        
+        Returns:
+            float: Euclidean distance between p1 and p2
+        """
         x1, y1, x2, y2 = *p1, *p2
         return math.sqrt((y2-y1)**2 + (x2-x1)**2)
     
     def polar_angle(self, p1: tuple[float,float], p2: tuple[float,float]):
+        """
+        Calculate the polar angle from point p2 to point p1.
+        
+        Uses atan2 to compute the angle in radians from the positive x-axis.
+        
+        Args:
+            p1 (tuple[float, float]): Target point as (x, y)
+            p2 (tuple[float, float]): Reference point as (x, y)
+        
+        Returns:
+            float: Polar angle in radians in range [-π, π]
+        """
         dy = p1[1] - p2[1]
         dx = p1[0] - p2[0]
         return math.atan2(dy, dx)
     
-    # finds the best direction to avoid drawing on top of lines from reference point to other points
-    # by generating num_dirs directions then finding the farthest one from other points
     def find_best_direction(self, reference_point: VMobject, other_points: list[VMobject], num_dirs=36):
+        """
+        Find the optimal direction for placing labels to avoid overlapping lines.
+        
+        Evaluates multiple potential directions and selects the one farthest from other points.
+        
+        Args:
+            reference_point (VMobject): The point from which to place the label
+            other_points (list[VMobject]): List of other points to avoid
+            num_dirs (int): Number of directions to evaluate (default: 36)
+        
+        Returns:
+            np.ndarray: Unit direction vector (3D) indicating optimal label placement
+        """
         angles = np.linspace(0, 2*np.pi, num_dirs)
         potential_directions = [np.array([np.cos(a), np.sin(a), 0]) for a in angles]
         center = reference_point.get_center()
@@ -38,6 +85,21 @@ class Algorithm(MovingCameraScene):
         )
         
     def graham_scan(self, points: list[tuple[float,float]]):
+        """
+        Execute Graham Scan algorithm with complete Manim visualization.
+        
+        Graham Scan computes the convex hull in O(n log n) time by sorting points
+        by polar angle and maintaining counterclockwise turns while building the hull.
+        
+        Args:
+            points (list[tuple[float, float]]): List of points as (x, y) tuples, must have > 2 points
+        
+        Returns:
+            None (displays animated visualization of the algorithm execution)
+        
+        Raises:
+            AssertionError: If points list is invalid or has ≤ 2 points
+        """
 
         assert isinstance(points, list) and len(points) > 2, "points must be a list of size > 2"
         assert all([
@@ -181,25 +243,66 @@ class Algorithm(MovingCameraScene):
         self.graham_scan(points)
 
 
+# Non-visual helper functions for console-only execution
 def orientation(p1: tuple[float,float], p2: tuple[float,float], p3: tuple[float,float]):
+    """
+    Determine the orientation of an ordered triplet of points (p1, p2, p3).
+    
+    Args:
+        p1 (tuple[float, float]): First point as (x, y)
+        p2 (tuple[float, float]): Second point as (x, y)
+        p3 (tuple[float, float]): Third point as (x, y)
+    
+    Returns:
+        int: COUNTERCLOCKWISE (1) if left turn, CLOCKWISE (-1) if right turn,
+             COLLINEAR (0) if points are collinear
+    """
     x1, y1, x2, y2, x3, y3 = *p1, *p2, *p3
     diff = (y3-y2)*(x2-x1) - (y2-y1)*(x3-x2)
     return COUNTERCLOCKWISE if diff > 0 else (CLOCKWISE if diff < 0 else COLLINEAR)
 
 
 def dist(p1: tuple[float,float], p2: tuple[float,float]):
+    """
+    Calculate the Euclidean distance between two points.
+    
+    Args:
+        p1 (tuple[float, float]): First point as (x, y)
+        p2 (tuple[float, float]): Second point as (x, y)
+    
+    Returns:
+        float: Euclidean distance between p1 and p2
+    """
     x1, y1, x2, y2 = *p1, *p2
     return math.sqrt((y2-y1)**2 + (x2-x1)**2)
 
 
 def polar_angle(p1: tuple[float,float], p2: tuple[float,float]):
+    """
+    Calculate the polar angle from point p2 to point p1.
+    
+    Args:
+        p1 (tuple[float, float]): Target point as (x, y)
+        p2 (tuple[float, float]): Reference point as (x, y)
+    
+    Returns:
+        float: Polar angle in radians in range [-π, π]
+    """
     dy = p1[1] - p2[1]
     dx = p1[0] - p2[0]
     return math.atan2(dy, dx)
 
     
 def convex_hull_area(hull_points: list[tuple[float, float]]) -> float:
-    """Calculate area of convex hull using Shoelace formula"""
+    """
+    Calculate the area of a convex hull using the Shoelace formula.
+    
+    Args:
+        hull_points (list[tuple[float, float]]): Hull vertices in order
+    
+    Returns:
+        float: Area of the convex hull in square units
+    """
     if len(hull_points) < 3:
         return 0.0
     
@@ -214,7 +317,15 @@ def convex_hull_area(hull_points: list[tuple[float, float]]) -> float:
 
 
 def convex_hull_perimeter(hull_points: list[tuple[float, float]]) -> float:
-    """Calculate perimeter of convex hull"""
+    """
+    Calculate the perimeter of a convex hull.
+    
+    Args:
+        hull_points (list[tuple[float, float]]): Hull vertices in order
+    
+    Returns:
+        float: Perimeter of the convex hull in units
+    """
     if len(hull_points) < 2:
         return 0.0
     
@@ -229,19 +340,24 @@ def convex_hull_perimeter(hull_points: list[tuple[float, float]]) -> float:
 
 def point_in_convex_hull(point: tuple[float, float], hull_points: list[tuple[float, float]]) -> str:
     """
-    Check if a point is inside, on edge, or outside the convex hull.
-    Returns: 'inside', 'on_edge', or 'outside'
+    Check if a point is inside, on an edge, or outside a convex hull.
+    
+    Args:
+        point (tuple[float, float]): Point to test as (x, y)
+        hull_points (list[tuple[float, float]]): Hull vertices in order
+    
+    Returns:
+        str: 'inside' if point is inside hull, 'on_edge' if on boundary, 'outside' otherwise
     """
     if len(hull_points) < 3:
         return 'outside'
     
     n = len(hull_points)
-    epsilon = 1e-9  # Tolerance for floating-point comparison
+    epsilon = 1e-9
     
     # Check if point is on any edge
     for i in range(n):
         j = (i + 1) % n
-        # Check if point is collinear with edge and within bounds
         if orientation(hull_points[i], hull_points[j], point) == COLLINEAR:
             # Check if point is between hull_points[i] and hull_points[j]
             min_x = min(hull_points[i][0], hull_points[j][0])
@@ -254,7 +370,6 @@ def point_in_convex_hull(point: tuple[float, float], hull_points: list[tuple[flo
                 return 'on_edge'
     
     # Check if point is inside using cross product method
-    # All cross products should have the same sign for a point inside convex hull
     for i in range(n):
         j = (i + 1) % n
         if orientation(hull_points[i], hull_points[j], point) == CLOCKWISE:
@@ -264,6 +379,18 @@ def point_in_convex_hull(point: tuple[float, float], hull_points: list[tuple[flo
 
 
 def graham_scan(points: list[tuple[float,float]]):
+    """
+    Compute convex hull using Graham Scan algorithm (non-visual).
+    
+    Args:
+        points (list[tuple[float, float]]): List of points as (x, y) tuples, must have > 2 points
+    
+    Returns:
+        list[tuple[float, float]]: Convex hull vertices in counterclockwise order
+    
+    Raises:
+        AssertionError: If points list is invalid or has ≤ 2 points
+    """
 
     assert isinstance(points, list) and len(points) > 2, "points must be a list of size > 2"
     assert all([

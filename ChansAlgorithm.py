@@ -11,31 +11,75 @@ CLOCKWISE = -1
 class Algorithm(MovingCameraScene):
 
     def orientation(self, p1: tuple[float, float], p2: tuple[float, float], p3: tuple[float, float]):
-        """Determine orientation of triplet (p1, p2, p3)"""
+        """
+        Determine the orientation of an ordered triplet of points (p1, p2, p3).
+        
+        Uses the cross product to determine the direction of turn from p1->p2 to p2->p3.
+        
+        Args:
+            p1 (tuple[float, float]): First point as (x, y)
+            p2 (tuple[float, float]): Second point as (x, y)
+            p3 (tuple[float, float]): Third point as (x, y)
+        
+        Returns:
+            int: COUNTERCLOCKWISE (1) if left turn, CLOCKWISE (-1) if right turn, 
+                 COLLINEAR (0) if points are collinear
+        """
         x1, y1, x2, y2, x3, y3 = *p1, *p2, *p3
         diff = (y3-y2)*(x2-x1) - (y2-y1)*(x3-x2)
         return COUNTERCLOCKWISE if diff > 0 else (CLOCKWISE if diff < 0 else COLLINEAR)
 
     def dist(self, p1: tuple[float, float], p2: tuple[float, float]):
-        """Calculate Euclidean distance between two points"""
+        """
+        Calculate the Euclidean distance between two points.
+        
+        Args:
+            p1 (tuple[float, float]): First point as (x, y)
+            p2 (tuple[float, float]): Second point as (x, y)
+        
+        Returns:
+            float: Euclidean distance between p1 and p2
+        """
         x1, y1, x2, y2 = *p1, *p2
         return math.sqrt((y2-y1)**2 + (x2-x1)**2)
     
     def polar_angle(self, p1: tuple[float, float], p2: tuple[float, float]):
-        """Calculate polar angle from p2 to p1"""
+        """
+        Calculate the polar angle from point p2 to point p1.
+        
+        Uses atan2 to compute the angle in radians from the positive x-axis.
+        
+        Args:
+            p1 (tuple[float, float]): Target point as (x, y)
+            p2 (tuple[float, float]): Reference point as (x, y)
+        
+        Returns:
+            float: Polar angle in radians in range [-π, π]
+        """
         dy = p1[1] - p2[1]
         dx = p1[0] - p2[0]
         return math.atan2(dy, dx)
     
     def graham_scan(self, points: list[tuple[float, float]]):
-        """Graham Scan algorithm to find convex hull of a set of points"""
+        """
+        Compute convex hull using Graham Scan algorithm.
+        
+        Sorts points by polar angle from the lowest point, then builds hull
+        by maintaining counterclockwise turns.
+        
+        Args:
+            points (list[tuple[float, float]]): List of points as (x, y) tuples
+        
+        Returns:
+            list[tuple[float, float]]: Convex hull vertices in counterclockwise order
+        """
         if len(points) < 3:
             return points
         
-        # Find lowest point
+        # Find lowest point (by y-coordinate, then x-coordinate)
         p0 = min(points, key=lambda p: (p[1], p[0]))
         
-        # Sort points by polar angle
+        # Sort points by polar angle with respect to p0
         sorted_points = sorted(points, key=lambda p: (self.polar_angle(p, p0), self.dist(p, p0)))
         
         hull = [sorted_points[0]]
@@ -48,8 +92,18 @@ class Algorithm(MovingCameraScene):
     
     def jarvis_march(self, points: list[tuple[float, float]], m: int):
         """
-        Jarvis march (gift wrapping) on a set of points
-        Returns hull if successful, False if hull size exceeds m
+        Execute Jarvis March (Gift Wrapping) with a vertex limit.
+        
+        Finds the convex hull by wrapping around the point set, selecting the most
+        counterclockwise point at each step. Stops if hull exceeds m vertices.
+        
+        Args:
+            points (list[tuple[float, float]]): List of points as (x, y) tuples
+            m (int): Maximum allowed hull vertices before failure
+        
+        Returns:
+            list[tuple[float, float]] | bool: Hull vertices if successful (h ≤ m),
+                                               False if hull has more than m vertices
         """
         n = len(points)
         if n < 3:
@@ -81,7 +135,16 @@ class Algorithm(MovingCameraScene):
         return False
 
     def split_points(self, points: list[tuple[float, float]], k: int):
-        """Split points into k subsets"""
+        """
+        Divide a list of points into k approximately equal-sized subsets.
+        
+        Args:
+            points (list[tuple[float, float]]): List of points to partition
+            k (int): Number of subsets to create
+        
+        Returns:
+            list[list[tuple[float, float]]]: List of k subsets of points
+        """
         n = len(points)
         avg = n / k
         subsets = []
@@ -94,7 +157,22 @@ class Algorithm(MovingCameraScene):
         return subsets
 
     def chans_algorithm(self, points: list[tuple[float, float]]):
-        """Chan's Algorithm with Manim visualization"""
+        """
+        Execute Chan's Algorithm with complete Manim visualization.
+        
+        Chan's algorithm is an output-sensitive convex hull algorithm that achieves
+        optimal O(n log h) complexity by combining Graham Scan and Jarvis March.
+        It iteratively doubles the guess for hull size m until successful.
+        
+        Args:
+            points (list[tuple[float, float]]): List of points as (x, y) tuples, must have ≥ 3 points
+        
+        Returns:
+            None (displays animated visualization of the algorithm execution)
+        
+        Raises:
+            AssertionError: If points list is invalid or has fewer than 3 points
+        """
         
         assert isinstance(points, list) and len(points) >= 3, "points must be a list of size >= 3"
         
@@ -294,29 +372,66 @@ class Algorithm(MovingCameraScene):
         self.chans_algorithm(points)
 
 
-# Non-visual implementations
+# Non-visual helper functions for console-only execution
 def orientation(p1, p2, p3):
-    """Determine orientation of triplet"""
+    """
+    Determine the orientation of an ordered triplet of points (p1, p2, p3).
+    
+    Args:
+        p1 (tuple[float, float]): First point as (x, y)
+        p2 (tuple[float, float]): Second point as (x, y)
+        p3 (tuple[float, float]): Third point as (x, y)
+    
+    Returns:
+        int: COUNTERCLOCKWISE (1) if left turn, CLOCKWISE (-1) if right turn,
+             COLLINEAR (0) if points are collinear
+    """
     x1, y1, x2, y2, x3, y3 = *p1, *p2, *p3
     diff = (y3-y2)*(x2-x1) - (y2-y1)*(x3-x2)
     return COUNTERCLOCKWISE if diff > 0 else (CLOCKWISE if diff < 0 else COLLINEAR)
 
 
 def dist(p1, p2):
-    """Calculate distance"""
+    """
+    Calculate the Euclidean distance between two points.
+    
+    Args:
+        p1 (tuple[float, float]): First point as (x, y)
+        p2 (tuple[float, float]): Second point as (x, y)
+    
+    Returns:
+        float: Euclidean distance between p1 and p2
+    """
     x1, y1, x2, y2 = *p1, *p2
     return math.sqrt((y2-y1)**2 + (x2-x1)**2)
 
 
 def polar_angle(p1, p2):
-    """Calculate polar angle"""
+    """
+    Calculate the polar angle from point p2 to point p1.
+    
+    Args:
+        p1 (tuple[float, float]): Target point as (x, y)
+        p2 (tuple[float, float]): Reference point as (x, y)
+    
+    Returns:
+        float: Polar angle in radians in range [-π, π]
+    """
     dy = p1[1] - p2[1]
     dx = p1[0] - p2[0]
     return math.atan2(dy, dx)
 
 
 def graham_scan(points):
-    """Graham Scan algorithm"""
+    """
+    Compute convex hull using Graham Scan algorithm (non-visual).
+    
+    Args:
+        points (list[tuple[float, float]]): List of points as (x, y) tuples
+    
+    Returns:
+        list[tuple[float, float]]: Convex hull vertices in counterclockwise order
+    """
     if len(points) < 3:
         return points
     
@@ -333,7 +448,16 @@ def graham_scan(points):
 
 
 def jarvis_march(points, m):
-    """Jarvis march with limit m"""
+    """
+    Execute Jarvis March (Gift Wrapping) with a vertex limit (non-visual).
+    
+    Args:
+        points (list[tuple[float, float]]): List of points as (x, y) tuples
+        m (int): Maximum allowed hull vertices before failure
+    
+    Returns:
+        list[tuple[float, float]] | bool: Hull vertices if successful, False if hull exceeds m vertices
+    """
     n = len(points)
     if n < 3:
         return points
@@ -360,7 +484,16 @@ def jarvis_march(points, m):
 
 
 def split_points(points, k):
-    """Split points into k subsets"""
+    """
+    Divide a list of points into k approximately equal-sized subsets.
+    
+    Args:
+        points (list[tuple[float, float]]): List of points to partition
+        k (int): Number of subsets to create
+    
+    Returns:
+        list[list[tuple[float, float]]]: List of k subsets of points
+    """
     n = len(points)
     avg = n / k
     subsets = []
@@ -374,7 +507,15 @@ def split_points(points, k):
 
 
 def convex_hull_area(hull_points):
-    """Calculate area of convex hull using Shoelace formula"""
+    """
+    Calculate the area of a convex hull using the Shoelace formula.
+    
+    Args:
+        hull_points (list[tuple[float, float]]): Hull vertices in order
+    
+    Returns:
+        float: Area of the convex hull in square units
+    """
     if len(hull_points) < 3:
         return 0.0
     
@@ -389,7 +530,15 @@ def convex_hull_area(hull_points):
 
 
 def convex_hull_perimeter(hull_points):
-    """Calculate perimeter of convex hull"""
+    """
+    Calculate the perimeter of a convex hull.
+    
+    Args:
+        hull_points (list[tuple[float, float]]): Hull vertices in order
+    
+    Returns:
+        float: Perimeter of the convex hull in units
+    """
     if len(hull_points) < 2:
         return 0.0
     
@@ -404,8 +553,14 @@ def convex_hull_perimeter(hull_points):
 
 def point_in_convex_hull(point, hull_points):
     """
-    Check if a point is inside, on edge, or outside the convex hull.
-    Returns: 'inside', 'on_edge', or 'outside'
+    Check if a point is inside, on an edge, or outside a convex hull.
+    
+    Args:
+        point (tuple[float, float]): Point to test as (x, y)
+        hull_points (list[tuple[float, float]]): Hull vertices in order
+    
+    Returns:
+        str: 'inside' if point is inside hull, 'on_edge' if on boundary, 'outside' otherwise
     """
     if len(hull_points) < 3:
         return 'outside'
@@ -437,11 +592,22 @@ def point_in_convex_hull(point, hull_points):
 
 
 def chans_algorithm(points):
-    """Chan's Algorithm"""
+    """
+    Compute convex hull using Chan's Algorithm (non-visual).
+    
+    Chan's algorithm combines Graham Scan for sub-hulls and Jarvis March for merging,
+    achieving optimal O(n log h) time complexity where h is the hull size.
+    
+    Args:
+        points (list[tuple[float, float]]): List of points as (x, y) tuples
+    
+    Returns:
+        list[tuple[float, float]] | None: Convex hull vertices, or None if failed
+    """
     n = len(points)
     m = 3
     
-    for iteration in range(10):  # Max iterations
+    for iteration in range(10):  # Maximum iterations
         if iteration == 0:
             m_value = m
         else:
@@ -451,7 +617,7 @@ def chans_algorithm(points):
         k = max(1, int(np.floor(n / m_value)))
         subsets = split_points(points, k)
         
-        # Compute sub-hulls
+        # Compute sub-hulls using Graham Scan
         sub_hulls = []
         for subset in subsets:
             if len(subset) >= 2:
@@ -464,7 +630,7 @@ def chans_algorithm(points):
             all_sub_hull_points.extend(hull)
         all_sub_hull_points = list(set(all_sub_hull_points))
         
-        # Run Jarvis march
+        # Run Jarvis march with limit m_value
         final_hull = jarvis_march(all_sub_hull_points, m_value)
         
         if final_hull is not False:
