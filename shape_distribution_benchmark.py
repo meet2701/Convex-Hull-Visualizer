@@ -6,7 +6,7 @@ Tests all 6 algorithms on 6 different geometric point distributions:
 - Disc: Points inside circle with some on boundary
 - Circle: Points only on circle perimeter (all hull points)
 - Star: Points inside star with 5 vertices forming hull
-- Though (Cloud): Irregular cloud-like shape with boundary points
+- Heart: Points inside heart shape with boundary points
 - Line: Collinear points (all hull points)
 
 Generates 6 graphs (2x3 grid) showing Time vs n for each algorithm across all shapes.
@@ -189,7 +189,7 @@ def generate_star(n, center=(50, 50), outer_radius=45, inner_radius=18):
     return points
 
 
-def generate_though(n, center=(50, 50), size=40):
+def generate_heart(n, center=(50, 50), size=40):
     """
     Generate points for Heart distribution.
     Creates a heart shape where boundary points form the convex hull.
@@ -525,7 +525,7 @@ def main():
         'Disc': generate_disc,
         'Circle': generate_circle,
         'Star': generate_star,
-        'Heart': generate_though,
+        'Heart': generate_heart,
         'Line': generate_line,
     }
     

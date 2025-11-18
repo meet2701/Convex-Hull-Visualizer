@@ -1,21 +1,5 @@
 # Convex Hull Algorithms
 
-An implementation of six classic convex hull algorithms with Manim visualizations:
-
-- **Chan's Algorithm** (`Chans## Requirements (pip users)
-
-See `requirements.txt` in this folder. Installing via Micromamba/Conda can skip this file.
-py`)
-- **Graham Scan** (`grahamscan.py`)
-- **Jarvis March / Gift Wrapping** (`Jarvisalgorithm.py`)
-- **QuickHull** (`Quickhull.py`)
-- **Monotone Chain / Andrew's Algorithm** (`monotonechain.py`)
-- **Divide & Conquer** (`DivideAndConquer.py`)
-
-Each algorithm file contains both an animated Manim scene (named `Algorithm`) and a console-only variant for testing.
-
-## Recommended installation (Micromamba)Project — Convex Hull Animations (Manim)
-
 This repository contains clean Manim animations for classic convex-hull algorithms used in our AAD course project:
 - Chan’s Algorithm (`ChansAlgorithm.py`)
 - Graham Scan (`grahamscan.py`)
@@ -125,7 +109,7 @@ Tests algorithms on 6 geometric shapes:
 - **Disc**: Points in circle with circumference
 - **Circle**: All points on perimeter (worst case, h=n)
 - **Star**: 5-pointed star (best case, h=5)
-- **Though (Cloud)**: Irregular blob shape
+- **Heart**: Irregular heart shape with boundary points
 - **Line**: Collinear points (degenerate case)
 
 **Run:**
